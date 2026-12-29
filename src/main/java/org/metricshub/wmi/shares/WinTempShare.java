@@ -61,10 +61,8 @@ public class WinTempShare extends WindowsTempShare implements AutoCloseable {
 	private static final int SUCCESS = 0;
 	private static final int ALREADY_EXIST = 2118;
 
-	private static final Factory FACTORY = new Factory();
-	private static final WindowsScriptHostNetworkInterface WSH = FACTORY.createObject(
-		WindowsScriptHostNetworkInterface.class
-	);
+	/** Created on first use: see {@link #getWindowsScriptHostNetwork()} */
+	private static WindowsScriptHostNetworkInterface windowsScriptHostNetwork;
 
 	private static final ConcurrentHashMap<String, WinTempShare> CONNECTIONS_CACHE = new ConcurrentHashMap<>();
 
@@ -347,7 +345,20 @@ public class WinTempShare extends WindowsTempShare implements AutoCloseable {
 		useCount.incrementAndGet();
 	}
 
-	static WindowsScriptHostNetworkInterface getWindowsScriptHostNetwork() {
-		return WSH;
+	/**
+	 * Gets the WScript.Network COM object, created on first use and then kept. A failure (no answer from the COM thread
+	 * within its 5 seconds, or an interrupted caller) reaches the caller and leaves nothing behind: the next call tries
+	 * again, with a new factory, whose COM thread is not busy with the abandoned call. Created in a static initializer,
+	 * one failure would make the class unusable until the JVM restarts.
+	 *
+	 * @return the WScript.Network COM object
+	 * @throws RuntimeException When the COM object cannot be created
+	 */
+	static synchronized WindowsScriptHostNetworkInterface getWindowsScriptHostNetwork() {
+		if (windowsScriptHostNetwork == null) {
+			// ponytail: a failed factory keeps its idle COM thread (a daemon), one per failure
+			windowsScriptHostNetwork = new Factory().createObject(WindowsScriptHostNetworkInterface.class);
+		}
+		return windowsScriptHostNetwork;
 	}
 }

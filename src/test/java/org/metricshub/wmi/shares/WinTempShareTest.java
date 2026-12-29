@@ -2,9 +2,12 @@ package org.metricshub.wmi.shares;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.sun.jna.platform.win32.COM.util.Factory;
+import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -15,6 +18,7 @@ import org.metricshub.wmi.wbem.WmiWbemServices;
 import org.metricshub.wmi.windows.remote.WindowsRemoteExecutor;
 import org.metricshub.wmi.windows.remote.share.ShareRemoteDirectoryConsumer;
 import org.metricshub.wmi.windows.remote.share.WindowsTempShare;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 
@@ -115,6 +119,46 @@ class WinTempShareTest {
 			assertNotEquals(sharesHandler3.toString(), winTempShare.toString());
 
 			assertTrue(sharesHandler3.isConnected());
+		}
+	}
+
+	@Test
+	void testGetWindowsScriptHostNetworkTriesAgainAfterAFailure() throws Exception {
+		final WindowsScriptHostNetworkInterface windowsScriptHostNetwork = Mockito.mock(
+			WindowsScriptHostNetworkInterface.class
+		);
+		// Not created yet, whatever the tests before
+		final Field field = WinTempShare.class.getDeclaredField("windowsScriptHostNetwork");
+		field.setAccessible(true);
+		final Object created = field.get(null);
+		field.set(null, null);
+		try (
+			final MockedConstruction<Factory> factories = Mockito.mockConstruction(
+				Factory.class,
+				(factory, context) -> {
+					if (context.getCount() == 1) {
+						// No answer from the COM thread within its 5 seconds
+						Mockito
+							.when(factory.createObject(WindowsScriptHostNetworkInterface.class))
+							.thenThrow(new RuntimeException(new TimeoutException()));
+					} else {
+						Mockito
+							.when(factory.createObject(WindowsScriptHostNetworkInterface.class))
+							.thenReturn(windowsScriptHostNetwork);
+					}
+				}
+			)
+		) {
+			// The caller gets the failure
+			final RuntimeException failure = assertThrows(RuntimeException.class, WinTempShare::getWindowsScriptHostNetwork);
+			assertTrue(failure.getCause() instanceof TimeoutException);
+
+			// The next call creates it, with a new factory, and then it is kept
+			assertSame(windowsScriptHostNetwork, WinTempShare.getWindowsScriptHostNetwork());
+			assertSame(windowsScriptHostNetwork, WinTempShare.getWindowsScriptHostNetwork());
+			assertEquals(2, factories.constructed().size());
+		} finally {
+			field.set(null, created);
 		}
 	}
 

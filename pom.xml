@@ -8,7 +8,7 @@
 	</parent>
 
 	<artifactId>wmi-java</artifactId>
-	<version>1.1.00-SNAPSHOT</version>
+	<version>1.0.10-SNAPSHOT</version>
 
 	<name>WMI Java Client</name>
 	<description>WMI Client Library for Java</description>
@@ -111,7 +111,7 @@
 
 		<!-- Reproducible Build -->
 		<!-- See https://maven.apache.org/guides/mini/guide-reproducible-builds.html -->
-		<project.build.outputTimestamp>2026-11-19T13:53:10Z</project.build.outputTimestamp>
+		<project.build.outputTimestamp>2026-12-30T11:28:08Z</project.build.outputTimestamp>
 	</properties>
 
 	<dependencyManagement>
